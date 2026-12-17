@@ -1,7 +1,30 @@
-# Gesture-controlled drawing
+# Mixed-reality 3D sketching with bare hands
+
+Draw in the air with your hands in front of an RGB-D camera, and see the strokes in the
+room on the live camera image. No headset, controller or marker is needed: an Orbbec Astra
+depth camera and a PC are enough.
+
+What makes it a mixed-reality tool rather than a drawing on top of a video:
+
+- **Strokes live in 3D space.** Each point is placed in millimetres in the camera frame from
+  the fingertip position and the depth map, so a drawing keeps its place and size in the room.
+- **Real objects hide virtual strokes.** A stroke behind your hand, a chair or a person is
+  hidden by it, using the measured depth. Closer than the sensor's 46 cm minimum, the hand's
+  distance is estimated from its apparent size, so the hand still hides what is behind it.
+- **Drawings leave the application.** A drawing can be saved, reopened and exported as a
+  glTF 2.0 model (`.glb`), the standard 3D format of web, AR and VR viewers, so it can be
+  placed in a virtual scene or viewed from any side in a headset. PLY and OBJ are exported too.
+- **The hands are the interface.** The right hand draws; the left hand presses on-screen
+  buttons and erases; two open palms move and rotate the drawing in space.
+
+Without the Astra, the same program draws in 2D with an ordinary webcam.
+
+## Quick start
 
 Run `python detector.py` after `python -m pip install -r requirements.txt`.
 The MediaPipe model is loaded from `models/hand_landmarker.task` (downloaded there if missing).
+A packaged Windows version that needs no Python is described under
+[Windows executable](#windows-executable).
 
 ## Orbbec Astra (Windows, OpenNI2)
 
@@ -78,6 +101,20 @@ python detector.py --export drawings/drawing_3D_....json --formats glb --output 
 
 The models are written next to each `.json` (or in `--output`) under the same name.
 
+### Using the exported models in a 3D or VR scene
+
+The `.glb` file is in metres with y up, and shows the drawing as it was seen on screen, in
+front of the viewer. It can be:
+
+- opened directly in Windows 3D Viewer or in an online glTF viewer, and turned around to see
+  the strokes from every side;
+- imported into Blender (File > Import > glTF 2.0), Unreal Engine, or Unity with the glTFast
+  package, to place the drawing in a scene next to other models;
+- loaded in a WebXR or three.js page, or a headset's glTF viewer, to walk around the drawing
+  at its real size.
+
+Each stroke is a coloured tube that follows the curve shown on screen, with the brush thickness.
+
 The eraser removes visible points within a 20 px brush, and erasing pauses drawing.
 Closing or losing one hand ends a move/rotation and keeps the result. In 3D, drawing and
 erasing are skipped when the fingertip depth can be neither measured nor estimated. Only visible
@@ -128,7 +165,6 @@ container on Windows cannot easily reach USB cameras or open the OpenCV window.
 
 ```
 detector.py                      entry point (calls gesture_drawing.app.main)
-start_3d.cmd                     Windows shortcut: python detector.py --camera astra
 gesture_drawing/
   app.py                         per-frame loop: capture, tracking, coordinator, display
   contracts.py                   AppCommand / UiState / Calibration shared by all layers
@@ -160,12 +196,3 @@ Code style: 4 spaces, double quotes, 110 columns, English comments. `pyproject.t
 configures black and ruff (`pip install -r requirements-dev.txt`, then `black .` and `ruff check .`).
 
 See [implementation notes](docs/IMPLEMENTATION_NOTES.md) for RGB-D integration and limits.
-
-
-## Contributions
-
-- **Marvin (@marvintzr)**: hand tracking robustness (now `gesture_drawing/application/tracking/`)
-  - Smooths the hand landmarks to reduce shaking
-  - Makes gesture detection more stable, so it flickers less between gestures
-  - Keeps tracking through brief dropouts and stops left/right hands swapping
-  - Smooths the drawn strokes
