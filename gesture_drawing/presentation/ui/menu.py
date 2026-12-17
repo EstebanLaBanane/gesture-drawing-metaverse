@@ -1,4 +1,4 @@
-"""Drawing menu: color buttons, brush size, Undo and Clear.
+"""Drawing menu: color buttons, brush size, Undo and Clear; Save, Load and Export below.
 
 Buttons never touch the drawing storage: each press enqueues an AppCommand on the
 Coordinator, so the core stays the only owner of points, colors and history.
@@ -23,6 +23,7 @@ COLORS = {  # RGB, the order the core's SET_COLOR command uses
     "Blue": (0, 0, 255),
 }
 BUTTON_HEIGHT, MARGIN, MAX_BUTTON_WIDTH = 55, 10, 80
+MENU_BOTTOM = 2 * (BUTTON_HEIGHT + MARGIN)  # Lowest pixel row used by the two button rows
 SIZE_STEP = 1  # Size - / Size + change the brush by this much
 HITBOX_TOLERANCE = 5  # Pixels inside the edges that do not start a press
 ACTIVE_COLOR = (0, 255, 255)  # BGR frame around the current pen color
@@ -42,6 +43,7 @@ class Button:
     hover_start: float | None = None
     pressed: bool = False  # True until the pointer leaves the button
     rgb: tuple | None = field(default=None)  # Pen color selected by this button, if any
+    row: int = 0  # 0: top row from the screen's left edge; 1: second row at the right edge
 
     @property
     def polygon(self):
@@ -81,7 +83,8 @@ class CommandMenu:
 
     # ----- layout -----
     def _layout(self, width):
-        """Place the buttons along the top edge as seen on screen (left to right).
+        """Place the buttons as seen on screen: the top row from the left, the second row
+        under it at the right (away from the brush preview).
 
         The output frame is mirrored after the menu is drawn, so the button coordinates
         (also used for hit testing in camera pixels) are mirrored here.
@@ -89,13 +92,19 @@ class CommandMenu:
         if width == self._width:
             return
         self._width = width
-        count = len(self.buttons)
-        button_width = max(30, min(MAX_BUTTON_WIDTH, (width - MARGIN) // count - MARGIN))
-        for index, button in enumerate(self.buttons):
+        top = [button for button in self.buttons if button.row == 0]
+        second = [button for button in self.buttons if button.row == 1]
+        button_width = max(30, min(MAX_BUTTON_WIDTH, (width - MARGIN) // max(len(top), 1) - MARGIN))
+        for index, button in enumerate(top):
             screen_x = MARGIN + index * (button_width + MARGIN)
             button.min_x = width - screen_x - button_width
             button.max_x = button.min_x + button_width
             button.min_y, button.max_y = MARGIN, MARGIN + BUTTON_HEIGHT
+        for index, button in enumerate(reversed(second)):  # Right-aligned, in list order
+            screen_x = width - (index + 1) * (button_width + MARGIN)
+            button.min_x = width - screen_x - button_width
+            button.max_x = button.min_x + button_width
+            button.min_y, button.max_y = BUTTON_HEIGHT + 2 * MARGIN, MENU_BOTTOM
 
     # ----- drawing -----
     @staticmethod
@@ -208,6 +217,9 @@ def build_menu(app) -> CommandMenu:
         if ids:
             app.submit(AppCommand(CommandKind.DELETE_POINTS, ids))
 
+    def command(kind):
+        return lambda _: app.submit(AppCommand(kind))
+
     specs = [(name, rgb, set_color, rgb) for name, rgb in COLORS.items()]
     specs += [
         ("Size -", (90, 90, 90), lambda _: resize(-SIZE_STEP), None),
@@ -215,9 +227,15 @@ def build_menu(app) -> CommandMenu:
         ("Undo", (90, 90, 90), undo, None),
         ("Clear", (40, 40, 40), clear, None),
     ]
+    files = [  # Second row
+        ("Save", (30, 90, 150), command(CommandKind.SAVE), None),
+        ("Load", (30, 90, 150), command(CommandKind.LOAD), None),
+        ("Export", (30, 90, 150), command(CommandKind.EXPORT), None),
+    ]
     buttons = []
-    for name, rgb, action, pen in specs:
-        bgr = rgb[::-1]  # OpenCV draws in BGR
-        hover = tuple(int(c * 0.6) for c in bgr)
-        buttons.append(Button(name, action, bgr, hover, rgb=pen))
+    for row, row_specs in enumerate((specs, files)):
+        for name, rgb, action, pen in row_specs:
+            bgr = rgb[::-1]  # OpenCV draws in BGR
+            hover = tuple(int(c * 0.6) for c in bgr)
+            buttons.append(Button(name, action, bgr, hover, rgb=pen, row=row))
     return CommandMenu(app, buttons)

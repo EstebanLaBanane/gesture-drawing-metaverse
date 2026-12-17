@@ -35,6 +35,10 @@ If the wrong color camera opens (laptop webcam instead of the Astra), change "co
 In 3D, at every launch, hold both hands still at 50-80 cm for about 1 second.
 Right hand: index finger draws. Left hand: index held 1 s on a button presses it,
 index + middle fingers erase. Two open palms move and rotate. Keys: Z undo, Q quit.
+
+Save / Load / Export (buttons in the second row, or keys S / L / E) use the drawings folder
+here. Export writes .glb (3D tubes, Windows 3D Viewer, Blender), .ply and .obj files.
+Open a saved drawing at start: GestureDrawing.exe --load drawings\drawing_3D_....json
 """
 
 

@@ -18,7 +18,8 @@ class Paths(unittest.TestCase):
         self.assertEqual(paths.CAMERA_CONFIG, root / "camera.local.json")
 
     def test_openni_option_wins_over_config(self):
-        self.assertEqual(launch.openni_directory("C:/sdk", {"openni": "other"}, "x/camera.local.json"), "C:/sdk")
+        found = launch.openni_directory("C:/sdk", {"openni": "other"}, "x/camera.local.json")
+        self.assertEqual(found, "C:/sdk")
 
     def test_relative_config_path_is_relative_to_the_config_file(self):
         with tempfile.TemporaryDirectory() as tmp:

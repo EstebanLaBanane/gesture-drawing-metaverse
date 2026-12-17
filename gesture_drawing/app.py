@@ -105,11 +105,13 @@ def read_frame(capture, rgbd_source):
     return rgbd_source.read()
 
 
-def main_loop(rgbd_source=None, initial_mode="2D", frame_limit=None, display=True):
+def main_loop(rgbd_source=None, initial_mode="2D", frame_limit=None, display=True, load=None):
     """Run until quit, camera loss or `frame_limit` frames; returns a short summary."""
     capture = tracker = None
     app = Coordinator(depth_available=rgbd_source is not None)
     app.submit(AppCommand(CommandKind.SET_MODE, initial_mode))
+    if load is not None:
+        app.submit(AppCommand(CommandKind.LOAD, load))
     controls = Controls(app.submit)
     processed, started = 0, time.monotonic()
     try:
@@ -229,7 +231,7 @@ def main(argv=None):
     options = parse_options(argv)
     try:
         source, mode = open_source(options)
-        print(main_loop(source, mode, options.frames, not options.headless))
+        print(main_loop(source, mode, options.frames, not options.headless, options.load))
     except (RuntimeError, OSError, ValueError) as error:
         message = f"Camera/application error: {error}"
         if FROZEN:  # Double-clicked executable: keep the console open so the error can be read

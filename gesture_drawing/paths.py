@@ -19,3 +19,5 @@ MODEL_PATH = RESOURCE_DIR / "models" / "hand_landmarker.task"
 CAMERA_CONFIG = APP_DIR / "camera.local.json"
 # OpenNI2 runtime copied beside the executable by the build (OpenNI2.dll + OpenNI2/Drivers)
 BUNDLED_OPENNI = APP_DIR / "openni"
+# Saved drawings and exported 3D models
+DRAWINGS_DIR = APP_DIR / "drawings"

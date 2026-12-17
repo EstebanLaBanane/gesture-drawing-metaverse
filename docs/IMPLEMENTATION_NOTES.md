@@ -1,5 +1,34 @@
 # Implementation notes
 
+## 2026-12-17: save, load and 3D model export
+
+Goal: keep drawings between sessions and open them in other 3D tools (project theme: AR/VR).
+
+- `contracts.py`: commands `SAVE`, `LOAD`, `EXPORT` (payload: a path, or None for the default).
+  The Coordinator handles them like the other commands; errors appear as diagnostics and in the console.
+- `data/drawing_store.py`: `snapshot()` returns the visible strokes (split at erased points,
+  as on screen); `replace(strokes)` swaps the whole drawing as one Undo action (`"replace"`
+  history entry holding the previous records, strokes and sizes).
+- `data/drawing_file.py` (new): JSON format v1 (mode, units, strokes with points, colors,
+  sizes), validated on load; `latest_save()` picks the newest file of a mode.
+- `data/model_export.py` (new): GLB (tubes along the display's Catmull-Rom spline, 8 sides,
+  radius from the brush size: 3.2 mm at size 3, as on screen with the Astra focal length;
+  vertex normals; sRGB colors converted to linear), PLY (points + edges), OBJ (points with
+  colors + polylines). Export frame: metres, as seen on screen (x and y flipped, z towards -z),
+  so triangle order is reversed to keep faces outward. It imports `catmull_rom` from
+  `presentation/stroke_geometry.py` so the model has the displayed shape.
+- UI: second button row (Save, Load, Export) at the top right; keys S, L, E; `--load FILE`.
+  The status line and messages moved to the bottom of the window and the depth gauge starts
+  below the buttons: both overlapped the buttons (the status line already did before).
+- `paths.DRAWINGS_DIR` = `drawings/` beside the program; ignored by git.
+
+Verification: 97 tests OK (`tests/test_save_export.py`: round trip, Undo of Load, mode switch,
+corrupt files, PLY/OBJ counts, GLB structure, face orientation). The Khronos glTF validator
+reports 0 errors and 0 warnings on 3D and 2D exports; trimesh reads the GLB (positive volume,
+consistent winding), the PLY and the OBJ. Headless runs: `--load` of a 2D drawing works; a 3D
+drawing with the webcam is refused with a message. NOT RUN: the Astra was disconnected, so
+Save/Load/Export were not tried in a live 3D session; the GLB was not opened in a viewer by eye.
+
 ## 2026-12-17: Windows executable
 
 Containers were rejected: on Windows Docker runs in a WSL2 VM, where USB cameras need usbipd

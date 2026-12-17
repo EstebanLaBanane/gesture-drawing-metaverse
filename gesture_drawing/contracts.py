@@ -1,4 +1,4 @@
-﻿"""Types shared by the core and the UI: commands, read-only UI state and calibration."""
+"""Types shared by the core and the UI: commands, read-only UI state and calibration."""
 from dataclasses import dataclass
 from enum import Enum
 
@@ -21,6 +21,9 @@ class CommandKind(str, Enum):
     SET_BRUSH_SIZE = "SET_BRUSH_SIZE"
     UNDO = "UNDO"
     DELETE_POINTS = "DELETE_POINTS"
+    SAVE = "SAVE"  # payload: file path, or None for a new file in the drawings folder
+    LOAD = "LOAD"  # payload: file path, or None for the latest save of the current mode
+    EXPORT = "EXPORT"  # payload: base path, or None; writes .glb, .ply and .obj
     QUIT = "QUIT"
 
 

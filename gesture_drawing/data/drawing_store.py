@@ -74,6 +74,35 @@ class DrawingStore:
                 paths.append(run)
         return paths
 
+    def snapshot(self):
+        """Visible strokes as dicts of positions (N, dimensions), colors (N, 3) and sizes (N,).
+
+        Erased points split a stroke, exactly as on screen.
+        """
+        ids, positions, colors = self.arrays()
+        sizes = self.sizes_for(ids)
+        return [
+            {"positions": positions[run], "colors": colors[run], "sizes": sizes[run]}
+            for run in self.stroke_paths(ids)
+        ]
+
+    def replace(self, strokes):
+        """Replace the whole drawing by `strokes` (snapshot format), as one Undo action."""
+        self.finish()
+        previous = (self.records, self.strokes, self.sizes)
+        self.records, self.strokes, self.sizes = {}, [], {}
+        for stroke in strokes:
+            ids = []
+            for position, color, size in zip(stroke["positions"], stroke["colors"], stroke["sizes"]):
+                point_id = self.next_id
+                self.next_id += 1
+                self.records[point_id] = (np.array(position, dtype=float), tuple(int(c) for c in color))
+                self.sizes[point_id] = float(size)
+                ids.append(point_id)
+            if ids:
+                self.strokes.append(ids)
+        self.history.append(("replace", previous))
+
     def delete(self, ids):
         if self.pending is None or self.pending[0] != "delete":
             self.finish()
@@ -99,6 +128,8 @@ class DrawingStore:
             for point_id in payload:
                 self.records.pop(point_id, None)
             self.strokes = [stroke for stroke in self.strokes if stroke is not payload]
+        elif kind == "replace":
+            self.records, self.strokes, self.sizes = payload
         elif kind == "delete":
             self.records.update(payload)
             self.records = dict(sorted(self.records.items()))

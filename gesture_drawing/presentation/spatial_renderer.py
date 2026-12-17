@@ -4,6 +4,7 @@ import numpy as np
 
 from gesture_drawing.contracts import DEFAULT_BRUSH_SIZE
 from gesture_drawing.presentation.stroke_geometry import chaikin, rasterize
+from gesture_drawing.presentation.ui.menu import MENU_BOTTOM
 
 OCCLUSION_TOLERANCE = 10  # mm: a real surface must be this much closer to hide a stroke
 GAUGE_GRAY, GAUGE_WHITE, GAUGE_GREEN = (180, 180, 180), (255, 255, 255), (0, 255, 0)
@@ -68,7 +69,7 @@ def depth_gauge(frame, positions, depth, finger=None):
         return
     far = float(valid.max())
     h, w = frame.shape[:2]
-    top, bottom = 90, h - 25
+    top, bottom = MENU_BOTTOM + 20, h - 25  # Below the buttons, which use the top-right corner
     if bottom <= top:
         return
     to_y = lambda z: int(top + np.clip(z / far, 0, 1) * (bottom - top))

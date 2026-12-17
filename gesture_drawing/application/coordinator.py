@@ -1,5 +1,6 @@
 """Application core: consumes commands and hand observations, owns all drawing edits."""
 from collections import deque
+from pathlib import Path
 
 import numpy as np
 
@@ -10,17 +11,22 @@ from gesture_drawing.contracts import (
     CommandKind,
     UiState,
 )
+from gesture_drawing.data.drawing_file import latest_save, load_drawing, save_drawing, timestamped_path
 from gesture_drawing.data.drawing_store import DrawingStore
+from gesture_drawing.data.model_export import export_drawing
+from gesture_drawing.paths import DRAWINGS_DIR
 
 from .transform.engine import TransformSession
 from .transform.pose import wheel_pose
 
 ERASER_RADIUS_2D = 20  # px
 COMMAND_PRIORITY = {CommandKind.QUIT: 0, CommandKind.SET_MODE: 1, CommandKind.UNDO: 2}
+FILE_COMMANDS = {CommandKind.SAVE, CommandKind.LOAD, CommandKind.EXPORT}
 
 
 class Coordinator:
-    def __init__(self, depth_available=False):
+    def __init__(self, depth_available=False, drawings_dir=DRAWINGS_DIR):
+        self.drawings_dir = Path(drawings_dir)  # Where Save, Load and Export look by default
         self.stores = {"2D": DrawingStore(2, min_step=3), "3D": DrawingStore(3)}
         self.mode = "2D"
         self.filter_mode = "EMA"
@@ -88,14 +94,16 @@ class Coordinator:
         self.queue.clear()
         skip = False
         for command in sorted(commands, key=lambda c: COMMAND_PRIORITY.get(c.kind, 3)):
+            self.diagnostic = ""  # Save, Load and Export report their result here
             try:
                 if self._apply(CommandKind(command.kind), command.payload):
                     skip = True
                 if self.quit:
                     return True
-                self.diagnostic = ""
-            except (ValueError, TypeError) as error:
+            except (ValueError, TypeError, OSError) as error:
                 self.diagnostic = str(error)
+                if command.kind in FILE_COMMANDS:  # Also visible in the console (and headless)
+                    print(f"{CommandKind(command.kind).value} failed: {error}")
         return skip
 
     def _apply(self, kind, value):
@@ -142,7 +150,45 @@ class Coordinator:
             self.store.delete(ids)
             self.store.finish()
             return True
+        elif kind == CommandKind.SAVE:
+            self.finish()
+            path = Path(value) if value else timestamped_path(self.drawings_dir, self.mode, ".json")
+            save_drawing(path, self.mode, self.store.snapshot())
+            self._report("Saved", path)
+        elif kind == CommandKind.LOAD:
+            return self._load(value)
+        elif kind == CommandKind.EXPORT:
+            self.finish()
+            base = Path(value) if value else timestamped_path(self.drawings_dir, self.mode, "")
+            base.parent.mkdir(parents=True, exist_ok=True)
+            paths = export_drawing(base, self.mode, self.store.snapshot())
+            self._report("Exported", *paths)
         return False
+
+    def _load(self, value):
+        """Replace the drawing by a saved one (one Undo action), switching mode if needed."""
+        path = Path(value) if value else latest_save(self.drawings_dir, self.mode)
+        if path is None:
+            raise ValueError(f"No saved {self.mode} drawing in {self.drawings_dir}")
+        mode, strokes = load_drawing(path)
+        if mode == "3D" and not self.depth_available:
+            raise ValueError("This drawing is 3D: start with the Astra to open it")
+        self.finish()
+        self.mode = mode
+        self.store.replace(strokes)
+        self.suppressed = True  # Do not draw before the hands are released, as after Undo
+        self._report("Loaded", path)
+        return True
+
+    def _report(self, action, *paths):
+        """Short message on screen (file names only), full paths in the console."""
+        paths = [Path(path) for path in paths]
+        if len(paths) > 1 and len({path.stem for path in paths}) == 1:  # name (.glb .ply .obj)
+            names = f"{paths[0].stem} ({' '.join(path.suffix for path in paths)})"
+        else:
+            names = ", ".join(path.name for path in paths)
+        self.diagnostic = f"{action} {names}"
+        print(f"{action}: " + ", ".join(str(path) for path in paths))
 
     def step(self, hands, t, captured=False, skip=False, held_right=False, held_left=False):
         """Advance one frame.

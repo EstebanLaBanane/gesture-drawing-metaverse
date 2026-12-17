@@ -29,6 +29,7 @@ def parse_options(argv=None):
     parser.add_argument("--color-index", type=int, help="Astra UVC RGB index (DirectShow); default 0")
     parser.add_argument("--uri", help="OpenNI device URI; default first device")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--load", type=Path, help="Open this saved drawing (.json) at start")
     parser.add_argument("--headless", action="store_true", help="Process frames without opening a window")
     parser.add_argument("--frames", type=int, help="Stop after this many processed frames")
     args = parser.parse_args(argv)

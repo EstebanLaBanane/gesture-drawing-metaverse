@@ -6,3 +6,5 @@ camera.local.json
 # Executable build output (tools/build_exe.py)
 build/
 dist/
+# Saved drawings and exported models
+drawings/

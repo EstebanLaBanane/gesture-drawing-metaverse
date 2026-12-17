@@ -39,13 +39,35 @@ this step, close-range depth is less accurate. The 2D mode does not need it.
 | **Left** | Index and middle fingers | Erase |
 | **Both** | Open palms | Move and rotate the drawing |
 
-**The left hand controls all interactions** (color, Size -/+, Undo, Clear and the eraser);
+**The left hand controls all interactions** (color, Size -/+, Undo, Clear, Save, Load, Export and the eraser);
 the right hand only draws and cannot press buttons. Leave a button before pressing it again.
 
-Keys: **1** = 2D, **2** = 3D, **M** = toggle mode, **F** = toggle EMA / One Euro, **Z** or Ctrl+Z = Undo, **Q** or Escape = quit. Click the window
+Keys: **1** = 2D, **2** = 3D, **M** = toggle mode, **F** = toggle EMA / One Euro, **Z** or Ctrl+Z = Undo,
+**S** = save, **L** = load, **E** = export, **Q** or Escape = quit. Click the window
 before using keys (English keyboard layout). Filter changes during rotation
 appear as pending and apply when the gesture ends. Both modes retain independent
 drawings and histories.
+
+### Save, load and export
+
+The **Save**, **Load** and **Export** buttons (second row, top right) and the S, L, E keys
+work on the drawing of the current mode. Files go to `drawings/` (beside the executable in
+the packaged version); the file name is shown at the bottom of the window and the full
+path in the console.
+
+- **Save** writes `drawing_<mode>_<date>_<time>.json`: every stored point with its color and
+  brush size, exactly (3D points in mm in the camera frame, 2D points in pixels).
+- **Load** opens the latest save of the current mode, or a given file with
+  `python detector.py --load drawings/drawing_3D_....json`. A 3D drawing switches to 3D and
+  needs the Astra. Loading replaces the drawing and is one Undo step.
+- **Export** writes three 3D models with the same name, as seen on screen, in metres
+  (y up, the drawing in front of the viewer):
+  - `.glb` (glTF): each stroke as a colored tube along the displayed spline, with the brush
+    thickness. Opens in Windows 3D Viewer, Blender, online glTF viewers and VR viewers.
+  - `.ply`: the stored points with colors and the stroke segments (MeshLab, CloudCompare).
+  - `.obj`: the stored points with colors joined by polylines (Blender, MeshLab).
+
+  A 2D drawing is exported flat, 1 pixel = 1 mm.
 
 The eraser removes visible points within a 20 px brush, and erasing pauses drawing.
 Closing or losing one hand ends a move/rotation and keeps the result. In 3D, drawing and
@@ -107,7 +129,8 @@ gesture_drawing/
     coordinator.py               owns every edit: drawing, erasing, commands, transforms
     tracking/                    MediaPipe tracker, gestures, One Euro filter, hand depth
     transform/                   two-palm pose, rigid transform session, pose filters
-  data/drawing_store.py          points, strokes and undo history
+  data/                          drawing_store.py (points, strokes, undo history),
+                                 drawing_file.py (save/load), model_export.py (GLB/PLY/OBJ)
   presentation/                  renderer, stroke splines, visible-point selection
     ui/                          on-screen buttons (menu.py) and keyboard (controls.py)
 models/hand_landmarker.task      MediaPipe model
