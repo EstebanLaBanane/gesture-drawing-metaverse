@@ -30,6 +30,21 @@ def parse_options(argv=None):
     parser.add_argument("--uri", help="OpenNI device URI; default first device")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--load", type=Path, help="Open this saved drawing (.json) at start")
+    parser.add_argument(
+        "--export",
+        type=Path,
+        nargs="+",
+        metavar="DRAWING",
+        help="Export saved drawings (.json files or folders of them) to 3D models and exit; no camera",
+    )
+    parser.add_argument(
+        "--formats",
+        default="glb,ply,obj",
+        help="With --export: comma-separated list among glb, ply, obj (default all)",
+    )
+    parser.add_argument(
+        "--output", type=Path, help="With --export: folder for the models (default: next to each .json)"
+    )
     parser.add_argument("--headless", action="store_true", help="Process frames without opening a window")
     parser.add_argument("--frames", type=int, help="Stop after this many processed frames")
     args = parser.parse_args(argv)
@@ -37,6 +52,12 @@ def parse_options(argv=None):
         parser.error("--frames must be positive")
     if args.headless and args.frames is None:
         args.frames = 30
+    names = [name.strip().lower().lstrip(".") for name in args.formats.split(",")]
+    args.formats = [f".{name}" for name in names if name]
+    if not set(args.formats) <= {".glb", ".ply", ".obj"} or not args.formats:
+        parser.error("--formats must list glb, ply and/or obj")
+    if args.export is None and args.output is not None:
+        parser.error("--output is only used with --export")
     return args
 
 

@@ -11,7 +11,7 @@ import numpy as np
 from gesture_drawing.application.coordinator import Coordinator
 from gesture_drawing.contracts import AppCommand, CommandKind
 from gesture_drawing.data.drawing_file import load_drawing, save_drawing
-from gesture_drawing.data.model_export import export_drawing, export_frame, tube_mesh
+from gesture_drawing.data.model_export import export_drawing, export_frame, export_saved, tube_mesh
 from gesture_drawing.presentation.ui.controls import Controls
 from gesture_drawing.presentation.ui.menu import build_menu
 
@@ -244,3 +244,59 @@ class Interface(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExportSaved(unittest.TestCase):
+    """Exporting earlier saves from the command line, with no camera."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name)
+        points = np.array([[0.0, 0, 800], [30, 10, 820]])
+        stroke = {"positions": points, "colors": [RED, RED], "sizes": [3, 3]}
+        save_drawing(self.folder / "tree.json", "3D", [stroke])
+        flat = {"positions": np.array([[10.0, 10], [50, 40]]), "colors": [BLUE, BLUE], "sizes": [4, 4]}
+        save_drawing(self.folder / "sketch.json", "2D", [flat])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_folder_exports_every_drawing_next_to_it_including_3d(self):
+        written, failures = export_saved([self.folder])
+        self.assertEqual(failures, [])
+        names = sorted(path.name for path in written)
+        self.assertEqual(
+            names, ["sketch.glb", "sketch.obj", "sketch.ply", "tree.glb", "tree.obj", "tree.ply"]
+        )
+        self.assertEqual(read_glb(self.folder / "tree.glb")[0], b"glTF")
+
+    def test_formats_and_output_folder(self):
+        output = self.folder / "models"
+        written, failures = export_saved([self.folder / "tree.json"], output, [".glb"])
+        self.assertEqual((failures, written), ([], [output / "tree.glb"]))
+        self.assertFalse((self.folder / "tree.glb").exists())
+
+    def test_bad_file_is_reported_and_others_still_exported(self):
+        (self.folder / "broken.json").write_text("{not json", encoding="utf-8")
+        written, failures = export_saved([self.folder], formats=[".ply"])
+        self.assertEqual(sorted(p.name for p in written), ["sketch.ply", "tree.ply"])
+        self.assertEqual([file.name for file, _ in failures], ["broken.json"])
+
+    def test_command_line_runs_without_camera(self):
+        from gesture_drawing.app import main
+
+        with self.assertRaises(SystemExit) as stop:
+            main(["--export", str(self.folder / "tree.json"), "--formats", "glb,obj"])
+        self.assertEqual(stop.exception.code, 0)
+        self.assertTrue((self.folder / "tree.glb").is_file())
+        self.assertTrue((self.folder / "tree.obj").is_file())
+        self.assertFalse((self.folder / "tree.ply").exists())
+        with self.assertRaises(SystemExit) as stop:
+            main(["--export", str(self.folder / "missing.json")])
+        self.assertEqual(stop.exception.code, 1)
+
+    def test_bad_format_is_refused(self):
+        from gesture_drawing.integration.launch import parse_options
+
+        with self.assertRaises(SystemExit):
+            parse_options(["--export", "a.json", "--formats", "fbx"])

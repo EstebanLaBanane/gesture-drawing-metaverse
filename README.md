@@ -69,6 +69,15 @@ path in the console.
 
   A 2D drawing is exported flat, 1 pixel = 1 mm.
 
+Earlier saves can be exported at any time without a camera, 3D ones included:
+
+```
+python detector.py --export drawings                       # every .json in the folder
+python detector.py --export drawings/drawing_3D_....json --formats glb --output models
+```
+
+The models are written next to each `.json` (or in `--output`) under the same name.
+
 The eraser removes visible points within a 20 px brush, and erasing pauses drawing.
 Closing or losing one hand ends a move/rotation and keeps the result. In 3D, drawing and
 erasing are skipped when the fingertip depth can be neither measured nor estimated. Only visible

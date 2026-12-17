@@ -14,6 +14,7 @@ from gesture_drawing.application.tracking.gestures import Gesture
 from gesture_drawing.application.tracking.hand_depth import HandDepth
 from gesture_drawing.application.tracking.tracker import HandTracker
 from gesture_drawing.contracts import AppCommand, CommandKind
+from gesture_drawing.data.model_export import export_saved
 from gesture_drawing.integration.launch import open_source, parse_options
 from gesture_drawing.integration.rgbd_adapter import reconstruct
 from gesture_drawing.paths import FROZEN, MODEL_PATH
@@ -226,9 +227,23 @@ def main_loop(rgbd_source=None, initial_mode="2D", frame_limit=None, display=Tru
     return {"frames": processed, "elapsed_s": time.monotonic() - started, "mode": app.mode}
 
 
+def export_command(options):
+    """--export: convert saved drawings to 3D models without a camera; returns the exit code."""
+    written, failures = export_saved(options.export, options.output, options.formats)
+    for path in written:
+        print(f"Exported: {path}")
+    for file, message in failures:
+        print(f"Skipped {file}: {message}")
+    if not written and not failures:
+        print("No saved drawing (.json) found")
+    return 1 if failures or not written else 0
+
+
 def main(argv=None):
     """Command line entry point: open the selected camera, then run the main loop."""
     options = parse_options(argv)
+    if options.export is not None:
+        raise SystemExit(export_command(options))
     try:
         source, mode = open_source(options)
         print(main_loop(source, mode, options.frames, not options.headless, options.load))

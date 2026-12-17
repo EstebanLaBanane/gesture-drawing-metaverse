@@ -14,6 +14,7 @@ on-screen image is a mirror (the frame is flipped for display), so x is flipped 
 """
 import json
 import struct
+from pathlib import Path
 
 import numpy as np
 
@@ -261,6 +262,38 @@ def export_glb(path, mode, strokes):
 EXPORTERS = {".glb": export_glb, ".ply": export_ply, ".obj": export_obj}
 
 
-def export_drawing(base_path, mode, strokes):
-    """Write base_path.glb, .ply and .obj; returns the written paths."""
-    return [exporter(base_path.with_suffix(suffix), mode, strokes) for suffix, exporter in EXPORTERS.items()]
+def export_drawing(base_path, mode, strokes, formats=EXPORTERS):
+    """Write base_path.glb, .ply and .obj (or only `formats`); returns the written paths."""
+    base_path = Path(base_path)
+    return [EXPORTERS[suffix](base_path.with_suffix(suffix), mode, strokes) for suffix in formats]
+
+
+def saved_drawings(sources):
+    """The .json files named in `sources`; a folder stands for every .json directly inside it."""
+    files = []
+    for source in map(Path, sources):
+        files.extend(sorted(source.glob("*.json")) if source.is_dir() else [source])
+    return files
+
+
+def export_saved(sources, output=None, formats=EXPORTERS):
+    """Export previously saved drawings without a camera.
+
+    Each drawing is written next to its .json (or into `output`) under the same name.
+    Returns (written paths, [(file, error message)]); a bad file does not stop the others.
+    """
+    from .drawing_file import load_drawing
+
+    unknown = [suffix for suffix in formats if suffix not in EXPORTERS]
+    if unknown:
+        raise ValueError(f"Unknown export format: {', '.join(unknown)}")
+    written, failures = [], []
+    for file in saved_drawings(sources):
+        try:
+            mode, strokes = load_drawing(file)
+            folder = Path(output) if output is not None else file.parent
+            folder.mkdir(parents=True, exist_ok=True)
+            written += export_drawing(folder / file.stem, mode, strokes, formats)
+        except (ValueError, OSError) as error:
+            failures.append((file, str(error)))
+    return written, failures

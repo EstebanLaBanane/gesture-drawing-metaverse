@@ -1,5 +1,23 @@
 # Implementation notes
 
+## 2026-12-17: export saved drawings without a camera
+
+Goal: turn earlier saves into 3D models at any time. Before, a 3D save could only be exported
+after reopening it in a live Astra session, since Load refuses 3D without depth.
+
+- `python detector.py --export FILE_OR_FOLDER [...]` loads each `.json` (a folder stands for
+  every `.json` directly inside it), writes the models next to it under the same name and
+  exits; no camera, OpenNI or MediaPipe model is opened.
+- `--formats glb,ply,obj` (default all three) and `--output FOLDER` choose what is written and where.
+- `data/model_export.py`: `saved_drawings()` and `export_saved()`; `export_drawing()` takes
+  the list of formats. A bad file is reported and skipped, and the exit code is 1 if any file
+  failed or nothing was found.
+
+Verification: 102 tests OK (`ExportSaved` in `tests/test_save_export.py`: folder export of a
+2D and a 3D drawing, formats and output folder, a corrupt file among good ones, the command
+line exit codes, an unknown format). A 200-point 3D spiral saved to JSON was exported from the
+command line to GLB.
+
 ## 2026-12-17: save, load and 3D model export
 
 Goal: keep drawings between sessions and open them in other 3D tools (project theme: AR/VR).

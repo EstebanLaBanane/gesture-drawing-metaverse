@@ -39,6 +39,8 @@ index + middle fingers erase. Two open palms move and rotate. Keys: Z undo, Q qu
 Save / Load / Export (buttons in the second row, or keys S / L / E) use the drawings folder
 here. Export writes .glb (3D tubes, Windows 3D Viewer, Blender), .ply and .obj files.
 Open a saved drawing at start: GestureDrawing.exe --load drawings\drawing_3D_....json
+Export earlier saves without a camera: GestureDrawing.exe --export drawings
+  (options: --formats glb,ply,obj  --output FOLDER)
 """
 
 
